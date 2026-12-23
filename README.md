@@ -1,31 +1,61 @@
-# sci
+# sci · Notebook-first scientific research
 
-Start a scientific project with a question. Read the plan, agree on the work in
-conversation, and return to a results notebook with the figures already rendered.
+**English** · [简体中文](README.zh-CN.md)
+
+`sci` turns a research question into a workspace for [OpenCode](https://opencode.ai/docs/)
+and Jupyter. You discuss the science with the agent, review a **plan notebook**,
+and authorize the calculations. The agent implements the methods, checks the
+results and prepares a **results notebook** with equations, figures and interpretation.
+
+## Install
+
+You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/),
+Python 3.11 or later, and OpenCode V2 with a model configured. To generate the
+default scientific plots, install a working LaTeX distribution. To read saved
+notebooks, use a Jupyter-compatible viewer such as JupyterLab or VS Code.
 
 ```sh
-sci init --name spin-glasses --description "Investigate how positional disorder changes ordering in a Rydberg array"
+uv tool install --python 3.11 'git+https://github.com/coolgas/sci.git'
+sci init --help
 ```
 
-Use `-n` and `-d` for short. This creates `./spin-glasses/` **under your current
-directory**, saves the description in `.research/project.md` inside that folder,
-initializes Git and a local Python environment,
-and opens OpenCode with a prompt to discuss the question. It leaves `notebooks/`
-empty until you ask to formulate a plan. No remote jobs, model changes or global
-OpenCode settings are configured. The first conversation uses the configured
-OpenCode model and its normal billing and permission settings.
+If your shell cannot find `sci`, run `uv tool update-shell` and open a new terminal.
+Access to the GitHub repository is required.
 
-For example:
+## Start a project
 
-> Let's work through which observable would distinguish the two mechanisms.  
-> Write the proposal up as a plan notebook.  
-> Propose a local run of just the small-system checks and plot the results.  
-> Approve 8a2f603e  
-> Could finite-size effects explain that crossing?
+From the directory where you want to keep the project, run:
 
-Reopen the folder in OpenCode to continue in any session. The project instructions
-direct the agent to read `.research/` and the relevant notebooks. This also works
-when changing models. A new session only knows what was saved.
+```sh
+sci init -n spin-glasses -d "How does positional disorder affect ordering in a Rydberg array?"
+```
+
+This creates **`./spin-glasses/`** under the current directory, records your
+question in `.research/project.md`, initializes Git and a local Python environment,
+and opens OpenCode. Existing directories are never overwritten. The first setup
+may download packages. OpenCode uses your existing model, billing and permission
+settings. Initialization submits no research jobs.
+
+| Option | Meaning |
+| --- | --- |
+| `-n`, `--name` | New folder name. If omitted, `sci` derives it from the description. |
+| `-d`, `--description` | Research question. You can also provide it as a positional argument or wait for the prompt. |
+| `--no-open` | Create the workspace without opening OpenCode. |
+| `--no-sync` | Defer Python package installation. Run `uv sync` in the project before analysis. |
+
+**For everyday work, `sci init` is the only CLI command you need.** The notebook
+folder starts empty. Continue in conversation, for example:
+
+| Stage | What you might say |
+| --- | --- |
+| Discuss | “Which observable could distinguish a finite-size effect from a phase transition?” |
+| Plan | “Write up the derivation and propose a small local benchmark. Include the convergence criteria.” |
+| Review | “Keep the boundary conditions fixed. Update the plan and show me the revised scope.” |
+| Interpret | “Could the apparent crossing be a sampling artifact? Show the uncertainties.” |
+
+To resume later, reopen the project folder in OpenCode. The agent reads the
+notebooks and `.research/` notes, so you can continue with a different model
+or session. Only information saved to the project carries over.
 
 ## Review before execution
 
@@ -38,13 +68,22 @@ when changing models. A new session only knows what was saved.
    and destination (`local` or `local+remote`). If the notebook is already open,
    refresh it from disk, taking care to preserve any unsaved edits. Read the
    notebook and request revisions as needed.
-3. To agree with the notebook and its YAML mirror and authorize that scope, reply in OpenCode with
-   the exact `Approve XXXXXXXX` line shown for this review. The example above is
-   illustrative. General assent and `sci align` cannot unlock a session.
+3. To approve both files and authorize the proposed work, send the exact reply
+   shown for this review as a separate OpenCode message, for example
+   `Approve 8a2f603e`. Use your own code. General assent and `sci align` cannot
+   unlock a session.
 4. Reply `Pause jobs` to lock new launches. Already running jobs are unaffected.
    A new review, plan change, new session or plugin reload requires fresh approval.
    The notebook shows the last issued code. Only a pending request in the issuing
    session accepts it. Each new review replaces the previous line.
+
+> **Sharing a project:** A colleague can read a results notebook with its saved
+> figures without rerunning the calculation. A new session needs its own approval.
+> Before sharing, review notebook outputs, `.research/`, `jobs/` and data files
+> for confidential material. Each YAML mirror also contains the notebook's Markdown.
+
+<details>
+<summary>What the approval plugin checks and where its limits are</summary>
 
 The `sci-approval` OpenCode V2 plugin keeps one grant per session in memory. It
 checks both files' full SHA-256 digests and file versions at approval and before
@@ -60,6 +99,8 @@ inspect work started indirectly by approved code. The local-only check blocks
 common remote commands; exact scope, destination and resource limits still require
 agent compliance. Keep the execution specification in the notebook itself.
 Linked files are outside the digest. Keep project plugins enabled and trusted.
+
+</details>
 
 ## Layout and memory
 
@@ -85,7 +126,19 @@ how the measurements produce the plotted quantities and their uncertainties.
 The review skill asks whether the argument still works with the code hidden.
 Keep necessary derivations; shorten repetition and move routine details to `src/`.
 
-### Machine-readable notebook mirrors
+At each milestone the agent updates `.research/` with decisions, evidence, open
+questions and the next step. A local plugin checks timestamps and reminds the
+agent when the notes may be stale. The reminder does not read chat transcripts,
+start jobs or call another model. Decisions made only in conversation can be missed.
+
+## How the notebook and YAML stay aligned
+
+Each notebook has a machine-readable counterpart under `jobs/` with the same
+relative path and filename stem. One plan can support several results notebooks.
+The agent runs the following commands on your behalf.
+
+<details>
+<summary>Agent commands, example specification and consistency checks</summary>
 
 `sci plan TOPIC` and `sci results TOPIC [--plan PARENT]` create the notebook
 and its YAML draft together. The agent edits the notebook narrative and
@@ -129,36 +182,29 @@ may split the deliverables. Coverage is checked once results exist. These
 checks rely on the recorded evidence. They cannot prove that arbitrary code
 used those inputs or that the prose and implementation are mathematically equivalent.
 
-The agent maintains scientific memory at milestones, including decisions from
-conversation. The local OpenCode V2 hook checks timestamps in `src/`, `notebooks/`, `jobs/`
-and topic histories before model calls. It reminds the agent to review stale notes
-without reading conversation transcripts, spawning jobs or calling another model.
 `sci check` flags stale status, malformed notebooks, missing revisions, draft text,
 unexecuted results cells, errors and missing inline images. These checks cannot
-establish scientific correctness, detect all deletions or guarantee the agent
-captured a conversation-only decision. There is no background writer.
+establish scientific correctness or detect all deletions.
 
-## Installation and development
+</details>
 
-Requires Git, uv, Python 3.11+ and OpenCode V2. The first environment sync may
-download Python packages. If it fails, the project and discussion remain available;
-the agent should retry `uv sync` before executing analysis. Scientific plots assume
-a working LaTeX installation.
+## Troubleshooting and development
+
+- **Environment setup failed:** The workspace and discussion remain available.
+  Retry `uv sync` in the project before executing analysis.
+- **The review tool is missing:** Check that OpenCode V2 loaded the project plugins.
+  Keep computation paused until the approval gate is available.
+- **Existing projects:** Skills and plugins are copied at initialization.
+  Updating `sci` leaves those copies unchanged. Projects created before YAML
+  mirrors were introduced require explicit migration and fresh review.
+
+To develop `sci` from source, use a local checkout. The plugin tests use Node.js
+22 or later. The commands below assume a POSIX shell and a fresh tool installation.
 
 ```sh
+git clone https://github.com/coolgas/sci.git
+cd sci
 uv tool install --python 3.11 .
-```
-
-Choose a local working directory before starting. `--name` accepts a single folder
-name. Without it, the name is derived from the description. `sci init` also accepts
-a positional description or prompts for one. Existing directories are never reused.
-`--no-open` skips the interactive
-session; `--no-sync` defers installation of the scientific environment.
-Skills and plugins are copied at initialization. Existing workspaces keep their
-old copies. The new CLI requires paired files; pre-mirror workspaces need an
-explicit migration and fresh review before using this workflow.
-
-```sh
 uv run python -m unittest discover -s tests
 node tests/test_hook.mjs
 node tests/test_approval.mjs
