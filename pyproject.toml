@@ -1,0 +1,16 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "sci-workspace"
+version = "0.2.0"
+description = "Start a notebook-first scientific discussion in OpenCode"
+requires-python = ">=3.11"
+dependencies = ["nbformat>=5.10,<6", "PyYAML>=6,<7"]
+
+[project.scripts]
+sci = "sci.cli:main"
+
+[tool.uv.build-backend]
+module-name = "sci"

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+*.egg-info/
+*.py[cod]
+.DS_Store
+.env
+.opencode/node_modules/
