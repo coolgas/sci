@@ -43,8 +43,10 @@ description: Formulate a conversation into a mathematical plan notebook, revise 
    and avoid repeating its values in prose. Never manually edit the table or YAML.
    Run `sci check` and resolve placeholders. If the human only wants a discussion
    or draft, link it and stop. Record open questions with `sci-memory`.
-5. Before any computation call `sci_review_plan` with the plan topic, `local`
-   or `local+remote`, and the exact scope from the synced YAML. The tool writes
+5. Before any computation, request review in the current agent. In Codex,
+   run `sci review TOPIC` alone from the project root. In OpenCode, call
+   `sci_review_plan` with the plan topic, `local` or `local+remote`, and the
+   exact scope from the synced YAML. The selected review tool writes
    the exact reply in a Markdown cell below the title. Never insert or change it
    manually. If saving fails, stop and resolve the issue before review. Show the human
    a clickable notebook link, revision, key scientific choices, changes since

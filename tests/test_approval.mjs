@@ -31,7 +31,8 @@ const sessionID = "ses_test"
 const topic = "physics/test"
 const path = join(directory, "notebooks/physics/test_plan.ipynb")
 const mirror = join(directory, "jobs/physics/test_plan.yaml")
-const python = fileURLToPath(new URL("../.venv/bin/python", import.meta.url))
+const python = fileURLToPath(new URL(process.platform === "win32"
+  ? "../.venv/Scripts/python.exe" : "../.venv/bin/python", import.meta.url))
 const job = "python simulate.py"
 const remote = "ssh cluster sbatch batch.sh"
 async function save(source, target="local") {
@@ -109,7 +110,15 @@ try {
   await rm(mirror)
   assert.equal(await evaluate(job), "deny")
   await save("# Question\nCheck the limit.")
+  const previous = await review()
+  // OpenCode can replace a Codex notice, but requires its own fresh approval.
+  const codex = JSON.parse(await readFile(path, "utf8"))
+  codex.cells[1].source = codex.cells[1].source.replace("Reply in OpenCode", "Reply in Codex")
+  await writeFile(path, JSON.stringify(codex))
+  await prompt(previous)
+  assert.equal(await evaluate(job), "deny")
   const first = await review()
+  assert.match(await readFile(path, "utf8"), /Reply in OpenCode/)
   await prompt("go")
   await prompt("Do not " + first)
   await prompt(first, "ses_other")

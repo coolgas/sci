@@ -36,10 +36,21 @@ Discussion, reading, drafting and non-executing edits are available while locked
 Use `sci plan TOPIC`, `sci sync notebooks/TOPIC_plan.ipynb` and `sci check`
 directly; use the edit tools for notebook JSON. Sync only renders files.
 
-Review the paired files together. Call `sci_review_plan` with topic and the exact
-target and scope in `spec.execution` of the YAML. It writes the reply under
-the plan title. Keep this generated cell intact. Show the notebook link,
-revision, scientific choices, requested jobs, limits, destination and exact reply.
+Review the paired files together in the current agent.
+
+* In OpenCode, call `sci_review_plan` with the topic and exact target and scope
+  from `spec.execution` of the YAML.
+* In Codex, work from the project root. While locked, read one file at a time
+  with `cat PATH` or `Get-Content -Encoding UTF8 PATH`, list with `ls`, and edit via
+  `apply_patch`. Run each helper on its own. In the main thread, use
+  `sci review TOPIC` to request approval for the synced target and scope.
+  If hooks are missing or untrusted, ask the human
+  to review them in `/hooks` or Settings → Hooks. Never invoke `sci codex-hook`
+  yourself.
+
+Both workflows write the reply under the plan title. Keep this generated cell
+intact. Show the notebook link, revision, scientific choices, requested jobs,
+limits, destination and exact reply.
 End the turn. A generic "go", old history or `sci align` cannot authorize jobs.
 If the gate is absent or the session lacks a live grant, stay in discussion.
 Honor any request to pause. Never submit an approval for the user, alter the

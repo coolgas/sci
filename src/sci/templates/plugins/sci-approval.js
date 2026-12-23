@@ -14,7 +14,7 @@ const planning = new Set([
 const remote = /\b(?:ssh(?:pass)?|sftp|scp|rsync|sbatch|srun|salloc|qsub|bsub|kubectl|curl|wget|mosh|paramiko|fabric)\b/i
 const locked = "Jobs are locked. Finish the plan, call sci_review_plan and wait for the human's approval reply."
 const reviewID = "sci-approval"
-const reviewLine = /^> \*\*Plan review \(local(?:\+remote)?\)\*\* · Reply in OpenCode: `Approve [a-f0-9]{8}` · Valid only for this review\.$/
+const reviewLine = /^> \*\*Plan review \(local(?:\+remote)?\)\*\* · Reply in (?:OpenCode|Codex): `Approve [a-f0-9]{8}` · Valid only for this review\.$/
 const sha256 = data => createHash("sha256").update(data).digest("hex")
 
 // sci sync emits a fixed YAML header, one JSON flow value per field and a
@@ -37,7 +37,7 @@ async function inspectMirror(root, topic, book, text) {
   const table = tables[0]?.source
   if (before.ino !== after.ino || before.ctimeNs !== after.ctimeNs ||
       digest !== info.mirror_sha256 || start < 0 || end <= start ||
-      !lines.includes(`notebook: notebooks/${topic}_plan.ipynb`) ||
+      !lines.includes(`notebook: ${join("notebooks", topic + "_plan.ipynb")}`) ||
       !lines.includes(`text_sha256: ${textHash}`) || !lines.includes("kind: plan") ||
       lines.slice(end + 1, -1).map(line => line.slice(2)).join("\n") !== text.trimEnd() ||
       tables.length !== 1 || sha256(Array.isArray(table) ? table.join("") : table) !== info.table_sha256) {

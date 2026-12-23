@@ -1,0 +1,8 @@
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "sci codex-hook"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "sci codex-hook"}]}],
+    "PreToolUse": [{"hooks": [{"type": "command", "command": "sci codex-hook"}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "sci codex-hook"}]}]
+  }
+}
