@@ -20,12 +20,16 @@ PREVIOUS = {
         "55f1900656803f35db1f583b3d37133e0d7ff50a7c6923e283cbab72c8b11a8a",
         "a49e1e0a842df8c25386189dcaaac82b78f731c6646ca0dfb5c75b5b8cd90ad4",
         "6ac802091d0b0348d55fb20e083f68ad42ecbc97fc737703b98e1f0fe63c7535",
+        "51fb83b9e8b8ce44db4a2ab0f3497f0bd293c5b39b322431836451b5996bc537",
+        "c2b9dce69d514d71bcb87c26a3404bafa7928dde81f9fb92225d4734a8dd214d",
     },
     "pyproject.toml": {"41ece00875658581725ef215d0cc6aad9d5283af2876c8d36d3635e4e37137c4"},
     ".opencode/plugins/sci-approval.js": {
         "958d53011ff79adad25cb2eb5ee363f057e7849e3ce0c1a5623ec21474839c5b",
         "e607510b4eaf0ad266146b44e933a60c20a0b8992bbcc09b466892c158e7a921",
         "c2ec012543305fb59fad24f317cad85389f3f7c8359f7ccd6e59704fb0c0f668",
+        "e86b3e16d2a1ecf3b6f922463f9cc715a835889a4dc1c2fe4fb1abfadffb7ce9",
+        "8e4b678455248cf79503c46932dc5b1ad7c437555ce95b824790b4d5f355687b",
     },
     ".opencode/plugins/sci-memory.js": {"2dfe48e8055a8638159d76da653005f5e58ed7642fa565aef0d070b5420d9744"},
     ".opencode/skills/sci-memory/SKILL.md": {
@@ -36,10 +40,14 @@ PREVIOUS = {
         "77206d918eee76a18aa22f7c789482f87ba7c83bf0715b384103a5df88506505",
         "c6db2bffce247922a7c6b5ff460875ec860d93601dd55607fd5da286f75073ac",
         "dc668ab782e6ef74ce9cd9d868e62527f50bd8b225e72dde87ec61ddddd03d8a",
+        "d0fd67d3e659633b5ee34760580c6f7f6713fa9547164110114eff708845f03d",
+        "b3c564c4ec7209d7c9f478cb10996c4ba59fba0c62da50ce9252487225d1baeb",
     },
     ".opencode/skills/sci-research/SKILL.md": {
         "390c24b1e026e98aa3cc7c33c4f148601bbbd5423a09c4223d653b70e7819ce8",
         "a16bdb0d9ba7628b03ccf4ca7b60a8b46b2b4d7fc79debefa8671df1244cf2ec",
+        "afbd7ae5b7ca323db0b53cd0f6c80942fc80129a9257dd16e989d03f61a31a02",
+        "913172739fd3692e6a85c2476ea0f5a3be9b011416685f4777bd04d27547ff88",
     },
     ".opencode/skills/sci-results/SKILL.md": {
         "a7cf8fbe8cf154651f6fec0bb5085d4e37ab2620c1bc5be73270d9cd3c81ae84",
@@ -52,13 +60,22 @@ PREVIOUS = {
 }
 
 
-def templates():
+def templates(agent="opencode"):
     files = {"AGENTS.md": "AGENTS.md", "pyproject.toml": "project.toml", ".gitignore": "ignore.txt"}
-    for pattern in ("plugins/sci-*.js", "skills/sci-*/SKILL.md"):
-        for path in sorted(TEMPLATES.glob(pattern)):
-            name = path.relative_to(TEMPLATES).as_posix()
-            files[f".opencode/{name}"] = name
-    return {name: (TEMPLATES / source).read_bytes() for name, source in files.items()}
+    if agent == "codex":
+        prefix = ".agents"
+        files[".codex/hooks.json"] = "codex/hooks.json"
+    elif agent == "opencode":
+        prefix = ".opencode"
+        for path in sorted(TEMPLATES.glob("plugins/sci-*.js")):
+            files[f".opencode/plugins/{path.name}"] = f"plugins/{path.name}"
+    else:
+        raise ValueError(f"Unknown agent: {agent}")
+    for path in sorted(TEMPLATES.glob("skills/sci-*/SKILL.md")):
+        name = path.relative_to(TEMPLATES).as_posix()
+        files[f"{prefix}/{name}"] = name
+    # Keep new templates identical across Git checkouts with different autocrlf settings.
+    return {name: (TEMPLATES / source).read_bytes().replace(b"\r\n", b"\n") for name, source in files.items()}
 
 
 def memory(description, existing=False):
@@ -222,10 +239,15 @@ def upgrade(args):
     for name in DIRECTORIES:
         changes.directory(name)
     project = read(root, ".research/project.md")
-    known = project is not None and any(
-        read(root, name) is not None for name in (".opencode/skills/sci-plan/SKILL.md",
-                                                 ".opencode/plugins/sci-memory.js")
-    )
+    # A generic .codex/hooks.json can belong to another tool. Only infer an
+    # installed workflow from sci-specific files.
+    markers = {
+        "opencode": (".opencode/skills/sci-plan/SKILL.md", ".opencode/plugins/sci-memory.js"),
+        "codex": (".agents/skills/sci-plan/SKILL.md", ".agents/skills/sci-research/SKILL.md"),
+    }
+    agents = {agent for agent, names in markers.items()
+              if project is not None and any(read(root, name) is not None for name in names)}
+    known = bool(agents)
     if not known and not args.adopt:
         raise ValueError("No sci workspace here. Specify the exact root, or use --adopt for an existing folder.")
     description = (args.description or "").strip()
@@ -234,9 +256,12 @@ def upgrade(args):
     if project is not None and args.description is not None:
         raise ValueError("Existing .research/project.md is preserved. Omit -d.")
     print(f"{'Apply' if args.apply else 'Preview only'}: {root}")
-    for name, data in templates().items():
+    if args.agent:
+        agents.add(args.agent)
+    files = {name: data for agent in sorted(agents or {"opencode"}) for name, data in templates(agent).items()}
+    for name, data in files.items():
         before = read(root, name)
-        if before == data:
+        if before == data or before == data.replace(b"\n", b"\r\n"):
             continue
         if before is None or (known and jobs.sha(before) in PREVIOUS.get(name, ())):
             changes.add(name, before, data)
@@ -263,8 +288,10 @@ def upgrade(args):
         print("No files changed. To proceed, pause project edits and rerun with --apply.")
     else:
         changes.apply()
-        print("Applied safe changes. Review outstanding items, run sci check, reload project plugins, "
+        print("Applied safe changes. Review outstanding items, run sci check, reload the project "
               "and obtain fresh approval.")
+        if "codex" in agents:
+            print("In Codex, review and trust the sci hooks via /hooks before starting research.")
     if changes.warnings:
         print("Manual review required. Keep calculations paused until resolved.")
     return 2 if changes.warnings else 0

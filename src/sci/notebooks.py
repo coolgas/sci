@@ -83,7 +83,7 @@ def plan_text(book, topic):
     for cell in book.cells:
         if cell.get("id") == "sci-approval":
             if not re.fullmatch(
-                r"> \*\*Plan review \(local(?:\+remote)?\)\*\* · Reply in OpenCode: "
+                r"> \*\*Plan review \(local(?:\+remote)?\)\*\* · Reply in (?:OpenCode|Codex): "
                 r"`Approve [a-f0-9]{8}` · Valid only for this review\.", cell.source
             ):
                 raise ValueError("Unexpected content in the generated review cell.")
@@ -180,7 +180,7 @@ def sync(root, relative):
 def verified_mirror(root, path, book):
     mirror = mirror_path(root, path)
     if not mirror.is_file():
-        raise ValueError(f"Missing {mirror.relative_to(root)}. Run sci sync {path.relative_to(root)}.")
+        raise ValueError(f"Missing {mirror.relative_to(root).as_posix()}. Run sci sync {path.relative_to(root).as_posix()}.")
     info = book.metadata.sci
     if legacy(info):
         raise ValueError("Legacy notebook: supply metadata.sci.spec and sync before review.")
@@ -349,6 +349,19 @@ def check_outputs(book):
         raise ValueError("No embedded plot in saved outputs.")
 
 
+def stale_status(root):
+    status = root / ".research/status.md"
+    if not status.is_file():
+        return True
+    since = status.stat().st_mtime_ns
+    for folder, pattern in (("notebooks", "*.ipynb"), ("jobs", "*.yaml"),
+                            ("src", "*.py"), (".research", "history.md")):
+        for path in (root / folder).rglob(pattern):
+            if ".ipynb_checkpoints" not in path.parts and path.stat().st_mtime_ns > since:
+                return True
+    return False
+
+
 def check(root):
     issues = []
     coverage = {}
@@ -365,10 +378,7 @@ def check(root):
     for (parent, digest), missing in coverage.items():
         if missing:
             issues.append(f"{parent} ({digest[:12]}): missing deliverables: {', '.join(sorted(missing))}")
-    status = root / ".research/status.md"
-    files = [*books, *mirrors, *(root / "src").rglob("*.py"), *(root / ".research").rglob("history.md")]
-    if not status.exists() or any(p.stat().st_mtime_ns > status.stat().st_mtime_ns for p in files
-                                  if ".ipynb_checkpoints" not in p.parts):
+    if stale_status(root):
         issues.append("Review .research/status.md against recent work (sci-memory).")
     for issue in issues:
         print(issue)

@@ -138,7 +138,7 @@ class Upgrade(unittest.TestCase):
         digest = jobs.sha((text + "\n").encode())
         archive = notebooks.snapshot(self.root, "model/test", digest)
         archive.parent.mkdir(parents=True)
-        archive.write_text(text + "\n")
+        archive.write_bytes((text + "\n").encode())
         plan = self.root / "notebooks/model/test_plan.ipynb"
         result = self.root / "notebooks/model/plot_results.ipynb"
         plan.parent.mkdir()

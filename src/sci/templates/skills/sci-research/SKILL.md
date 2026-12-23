@@ -3,10 +3,11 @@ name: sci-research
 description: Implement, debug, benchmark and carry out an agreed scientific investigation autonomously within the human's authorized scope.
 ---
 
-1. Require a live `sci-approval` confirmation for this exact plan in this session
-   before **any** local or remote execution, including pilots, numerical checks,
-   postprocessing and retries. Recheck scope, destination and resource limits
-   before every launch. If absent, ambiguous or changed, use `sci-plan` and
+1. Require live confirmation from the Codex or OpenCode approval hook for
+   this exact plan in this session before **any** local or remote execution,
+   including pilots, numerical checks, postprocessing and retries.
+   Recheck scope, destination and resource limits before every launch.
+   If absent, ambiguous or changed, use `sci-plan` and
    stop for review. Prior decisions, history and snapshots never unlock execution.
    Check `sci check` and reuse verified evidence. Never work around a denial.
 2. Load `jobs/<topic>_plan.yaml` with `yaml.safe_load` and use `spec` as the

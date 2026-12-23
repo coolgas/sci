@@ -2,16 +2,17 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-`sci` turns a research question into a workspace for [OpenCode](https://opencode.ai/docs/)
-and Jupyter. You discuss the science with the agent, review a **plan notebook**,
+`sci` turns a research question into a Jupyter workspace for
+[OpenCode](https://opencode.ai/docs/) or [Codex](https://developers.openai.com/codex/).
+You discuss the science with the agent, review a **plan notebook**,
 and authorize the calculations. The agent implements the methods, checks the
 results and prepares a **results notebook** with equations, figures and interpretation.
 
 ## Install
 
 You need Git, [uv](https://docs.astral.sh/uv/getting-started/installation/),
-Python 3.11 or later, and OpenCode V2 with a model configured. To generate the
-default scientific plots, install a working LaTeX distribution. To read saved
+Python 3.11 or later, and either OpenCode V2 or local Codex with a model configured.
+To generate the default plots, install a working LaTeX distribution. To read saved
 notebooks, use a Jupyter-compatible viewer such as JupyterLab or VS Code.
 
 ```sh
@@ -32,15 +33,16 @@ sci init -n spin-glasses -d "How does positional disorder affect ordering in a R
 
 This creates **`./spin-glasses/`** under the current directory, records your
 question in `.research/project.md`, initializes Git and a local Python environment,
-and opens OpenCode. Existing directories are never overwritten. The first setup
-may download packages. OpenCode uses your existing model, billing and permission
+and opens OpenCode by default. Existing directories are never overwritten. Setup
+may download packages. Your agent uses your existing model, billing and permission
 settings. Initialization submits no research jobs.
 
 | Option | Meaning |
 | --- | --- |
 | `-n`, `--name` | New folder name. If omitted, `sci` derives it from the description. |
 | `-d`, `--description` | Research question. You can also provide it as a positional argument or wait for the prompt. |
-| `--no-open` | Create the workspace without opening OpenCode. |
+| `--agent` | Choose `opencode` (default) or `codex`. |
+| `--no-open` | Create the workspace without launching the agent. |
 | `--no-sync` | Defer Python package installation. Run `uv sync` in the project before analysis. |
 
 **For everyday work, `sci init` is the only CLI command you need.** The notebook
@@ -53,9 +55,26 @@ folder starts empty. Continue in conversation, for example:
 | Review | “Keep the boundary conditions fixed. Update the plan and show me the revised scope.” |
 | Interpret | “Could the apparent crossing be a sampling artifact? Show the uncertainties.” |
 
-To resume later, reopen the project folder in OpenCode. The agent reads the
+To resume later, reopen the project folder in your agent. The agent reads the
 notebooks and `.research/` notes, so you can continue with a different model
 or session. Only information saved to the project carries over.
+
+### Start with Codex
+
+```sh
+sci init --agent codex -n spin-chain -d "How does chain length affect the excitation gap?"
+```
+
+This opens the interactive Codex CLI in the new folder. For the desktop app,
+add `--no-open` and open the new folder as the project root. Codex reads
+`AGENTS.md` and discovers the six [project skills](https://developers.openai.com/codex/skills/)
+under `.agents/skills/`.
+
+Use a trusted project and make sure Codex can find `sci` on its `PATH`.
+Review and trust the [hooks](https://developers.openai.com/codex/hooks/) in
+`.codex/hooks.json` using `/hooks` in the CLI or **Settings → Hooks** in the app.
+Restart the session after enabling them and try `$sci-discuss` to begin.
+Keep calculations paused if any hook is missing, disabled or failing.
 
 ## Upgrade an existing folder (optional)
 
@@ -76,7 +95,11 @@ save open files and pause editing and agent activity. Then run:
 sci upgrade --apply
 ```
 
-You can also specify an exact folder, e.g. `sci upgrade ./spin-glasses`.
+Upgrades detect the agents configured in the workspace. To add Codex to an
+OpenCode project, preview `sci upgrade --agent codex --diff` from the project
+root. After review, run `sci upgrade --agent codex --apply`.
+You can also use `--agent codex` with `--adopt`.
+
 For an existing folder created **outside `sci`**, opt in separately:
 
 ```sh
@@ -105,8 +128,9 @@ Use a trusted folder: project plugins load automatically in OpenCode.
   with the recorded hashes before restoring originals or removing additions.
   This backup covers the upgrade only. Keep your usual research backups.
 
-Run `sci check` after upgrading, review any outstanding items and reload the
-project plugins (`/reload` in OpenCode). Obtain fresh approval before any jobs.
+Run `sci check` after upgrading and review any outstanding items. Use `/reload`
+in OpenCode or [review the hooks and restart Codex](#start-with-codex).
+Obtain fresh approval before any jobs.
 
 ## Review before execution
 
@@ -114,17 +138,19 @@ project plugins (`/reload` in OpenCode). Obtain fresh approval before any jobs.
    The agent generates this table and the matching `jobs/` YAML from the same
    structured fields. Even a small pilot, diagnostic or results notebook
    execution needs review before it starts.
-2. The agent calls `sci_review_plan`. The same `Approve XXXXXXXX` line appears
+2. OpenCode calls `sci_review_plan`. Codex runs `sci review TOPIC` from the project
+   root without starting a kernel. The same `Approve XXXXXXXX` line appears
    **below the plan title** and in the chat alongside the proposed work, limits
    and destination (`local` or `local+remote`). If the notebook is already open,
    refresh it from disk, taking care to preserve any unsaved edits. Read the
    notebook and request revisions as needed.
 3. To approve both files and authorize the proposed work, send the exact reply
-   shown for this review as a separate OpenCode message, for example
+   shown for this review as a separate message in that session, for example
    `Approve 8a2f603e`. Use your own code. General assent and `sci align` cannot
    unlock a session.
 4. Reply `Pause jobs` to lock new launches. Already running jobs are unaffected.
-   A new review, plan change, new session or plugin reload requires fresh approval.
+   A new review, change to either plan file, new session, Codex resume or
+   OpenCode plugin reload requires fresh approval.
    The notebook shows the last issued code. Only a pending request in the issuing
    session accepts it. Each new review replaces the previous line.
 
@@ -134,7 +160,7 @@ project plugins (`/reload` in OpenCode). Obtain fresh approval before any jobs.
 > for confidential material. Each YAML mirror also contains the notebook's Markdown.
 
 <details>
-<summary>What the approval plugin checks and where its limits are</summary>
+<summary>What the approval checks cover and where their limits are</summary>
 
 The `sci-approval` OpenCode V2 plugin keeps one grant per session in memory. It
 checks both files' full SHA-256 digests and file versions at approval and before
@@ -144,12 +170,18 @@ reference lookup, `sci plan TOPIC`, `sci sync notebooks/PATH.ipynb` and `sci che
 tools to write plan Markdown cells before approval. The hook never relaxes stricter
 permissions. If the plugin is unavailable the workflow instructs the agent to stop.
 
-This is a workflow guard inside OpenCode. It cannot verify that the human read
-the notebook, authenticate arbitrary API clients, govern external terminals or
+Codex runs `sci codex-hook` on `SessionStart`, `UserPromptSubmit`, `PreToolUse`
+and `SessionEnd`. It stores session state locally outside the repository.
+The prompt hook handles approval and pause replies. Before supported tool calls,
+the hook checks the reviewed files and restricts commands to preparation while locked.
+Codex supplies `CODEX_THREAD_ID` to associate `sci review` with the active session.
+
+Neither workflow provides a security sandbox. These checks cannot verify that
+the human read the notebook, authenticate API clients, govern external terminals or
 inspect work started indirectly by approved code. The local-only check blocks
-common remote commands; exact scope, destination and resource limits still require
+common remote commands. Exact scope, destination and resource limits still require
 agent compliance. Keep the execution specification in the notebook itself.
-Linked files are outside the digest. Keep project plugins enabled and trusted.
+Linked files are outside the digest.
 
 </details>
 
@@ -167,7 +199,9 @@ src/kagome/ancilla/                      importable Python code
 data/         figures/         papers/   evidence, exports and literature
 .research/                               question, notation, decisions, current status
 .research/kagome/ancilla/                topic notes, linked history and plan revisions
-.opencode/                               six skills, approval gate and memory reminder
+.opencode/                               OpenCode skills and plugins
+.agents/skills/                          Codex skills
+.codex/hooks.json                        Codex approval and memory hooks
 AGENTS.md                                instructions for the research workflow
 ```
 
@@ -178,7 +212,7 @@ The review skill asks whether the argument still works with the code hidden.
 Keep necessary derivations; shorten repetition and move routine details to `src/`.
 
 At each milestone the agent updates `.research/` with decisions, evidence, open
-questions and the next step. A local plugin checks timestamps and reminds the
+questions and the next step. A local hook checks timestamps and reminds the
 agent when the notes may be stale. The reminder does not read chat transcripts,
 start jobs or call another model. Decisions made only in conversation can be missed.
 
@@ -215,7 +249,7 @@ spec:
   execution: {"target": "local", "scope": "Small-system benchmark only"}
 ```
 
-The agent copies `target` and `scope` exactly into the review request. After
+The review request uses `target` and `scope` exactly as specified. After
 approval `sci align TOPIC --scope "..."` archives both scientific Markdown and
 YAML under `.research/<topic>/plans/` with a shared revision. The review code
 is excluded from that revision. The live grant covers the complete saved files.
@@ -243,8 +277,9 @@ establish scientific correctness or detect all deletions.
 
 - **Environment setup failed:** The workspace and discussion remain available.
   Retry `uv sync` in the project before executing analysis.
-- **The review tool is missing:** Check that OpenCode V2 loaded the project plugins.
-  Keep computation paused until the approval gate is available.
+- If **review is unavailable**, check the OpenCode V2 project plugins or
+  [Codex hook setup](#start-with-codex). Let Codex run `sci review` in its own
+  session. Keep computation paused until the approval gate is available.
 - **Existing projects:** Run `sci upgrade` from the project root to preview
   missing components or local differences. The command never searches parent folders.
 
