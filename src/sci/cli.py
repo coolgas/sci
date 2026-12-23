@@ -1,4 +1,4 @@
-"""The human entry point is `sci init`. The remaining commands serve the skills."""
+"""Human entry points: sci init and the optional sci upgrade."""
 
 import argparse
 import os
@@ -9,9 +9,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from . import notebooks
+from . import notebooks, workspace
 
-TEMPLATES = Path(__file__).with_name("templates")
 START = (
     "Begin our research discussion. Load sci-discuss and read .research/project.md "
     "and .research/status.md. Briefly frame the scientific question in my language "
@@ -30,23 +29,13 @@ def slug(text):
 
 def scaffold(root, description):
     root.mkdir(parents=True, exist_ok=False)
-    for name in (".research", "notebooks", "jobs", "src", "data", "figures", "papers"):
+    for name in workspace.DIRECTORIES:
         (root / name).mkdir()
-    shutil.copytree(TEMPLATES / "skills", root / ".opencode/skills")
-    shutil.copytree(TEMPLATES / "plugins", root / ".opencode/plugins")
-    shutil.copyfile(TEMPLATES / "AGENTS.md", root / "AGENTS.md")
-    shutil.copyfile(TEMPLATES / "project.toml", root / "pyproject.toml")
-    shutil.copyfile(TEMPLATES / "ignore.txt", root / ".gitignore")
-    memory = root / ".research"
-    initial = {
-        "project": f"# Research question\n\n{description}\n",
-        "notation": "# Notation, units and conventions\n",
-        "decisions": "# Scientific decisions\n\nRecord the date, rationale and affected plan revision.\n",
-        "status": "# Current state\n\nInitial discussion. No agreed plan yet.\n\n"
-                  "## Next\n\nClarify the question, assumptions and first discriminating test.\n",
-    }
-    for name, text in initial.items():
-        (memory / f"{name}.md").write_text(text, encoding="utf-8")
+    for name, data in {**workspace.templates(), **workspace.memory(description)}.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(data)
 
 
 def initialize(args):
@@ -97,6 +86,15 @@ def main():
     description.add_argument("text", nargs="?", help="alternative positional description")
     init.add_argument("--no-open", action="store_true", help="skip opening OpenCode")
     init.add_argument("--no-sync", action="store_true", help="defer environment setup")
+    upgrade = sub.add_parser(
+        "upgrade", allow_abbrev=False, help="preview an optional upgrade of an existing folder",
+        description="Preview local changes. Only --apply writes files. No jobs or package installs.",
+    )
+    upgrade.add_argument("path", nargs="?", type=Path, default=Path("."), help="exact project root (default: .)")
+    upgrade.add_argument("--apply", action="store_true", help="back up and apply the safe changes")
+    upgrade.add_argument("--adopt", action="store_true", help="allow a folder not initialized by sci")
+    upgrade.add_argument("-d", "--description", help="research question when adopting a folder")
+    upgrade.add_argument("--diff", action="store_true", help="show template diffs, including preserved custom files")
     plan = sub.add_parser("plan", help="agent: create a draft plan")
     plan.add_argument("topic")
     align = sub.add_parser("align", help="agent: archive a reviewed plan (never grants execution permission)")
@@ -112,6 +110,8 @@ def main():
     try:
         if args.command == "init":
             initialize(args)
+        elif args.command == "upgrade":
+            return workspace.upgrade(args)
         else:
             root = notebooks.project_root(Path.cwd())
             if args.command == "check":

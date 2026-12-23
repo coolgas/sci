@@ -57,6 +57,57 @@ To resume later, reopen the project folder in OpenCode. The agent reads the
 notebooks and `.research/` notes, so you can continue with a different model
 or session. Only information saved to the project carries over.
 
+## Upgrade an existing folder (optional)
+
+Installing a newer `sci` leaves your project folders unchanged. To get the
+upgrade command from GitHub, run `uv tool install --reinstall --python 3.11
+'git+https://github.com/coolgas/sci.git'`. Choose each project separately.
+In a terminal at the **project root**, preview the changes:
+
+```sh
+sci upgrade
+sci upgrade --diff
+```
+
+Both commands are read-only. Stop here to keep your current setup. To proceed,
+save open files and pause editing and agent activity. Then run:
+
+```sh
+sci upgrade --apply
+```
+
+You can also specify an exact folder, e.g. `sci upgrade ./spin-glasses`.
+For an existing folder created **outside `sci`**, opt in separately:
+
+```sh
+sci upgrade ./existing-study --adopt -d "How does disorder affect ordering?"
+```
+
+After reviewing, repeat that command with `--apply`. Omit `-d` if the folder
+already has `.research/project.md`. Adoption adds the workspace structure
+in place. It does not move files, initialize Git, install packages or run jobs.
+Use a trusted folder: project plugins load automatically in OpenCode.
+
+- `CREATE` and `MKDIR` add missing files and directories. `UPDATE` replaces
+  only byte-identical copies of known earlier `sci` templates. `--diff` shows
+  the proposed templates, including differences from customized files.
+- `REVIEW` means a manual decision is needed (exit code `2`). With `--apply`,
+  safe changes still go ahead. Customized files and existing YAML are preserved.
+  Review any local plugin changes and merge needed dependencies before computing.
+- The upgrade leaves notebooks, source, data and existing research notes intact.
+  It rebuilds reproducible missing YAML and marks older records without a
+  specification as `legacy`. Ask the agent to complete and sync a legacy plan
+  before fresh review. Historical results keep their original revision.
+  Unrecognized notebooks are reported for manual review.
+- Before writing, `sci` saves replaced files under the printed
+  `.sci-backups/upgrade-…/before/` path and lists changes in `changes.json`.
+  On error it attempts rollback. For manual recovery, compare current files
+  with the recorded hashes before restoring originals or removing additions.
+  This backup covers the upgrade only. Keep your usual research backups.
+
+Run `sci check` after upgrading, review any outstanding items and reload the
+project plugins (`/reload` in OpenCode). Obtain fresh approval before any jobs.
+
 ## Review before execution
 
 1. Discuss the plan notebook and review its **Execution specification** table.
@@ -194,9 +245,8 @@ establish scientific correctness or detect all deletions.
   Retry `uv sync` in the project before executing analysis.
 - **The review tool is missing:** Check that OpenCode V2 loaded the project plugins.
   Keep computation paused until the approval gate is available.
-- **Existing projects:** Skills and plugins are copied at initialization.
-  Updating `sci` leaves those copies unchanged. Projects created before YAML
-  mirrors were introduced require explicit migration and fresh review.
+- **Existing projects:** Run `sci upgrade` from the project root to preview
+  missing components or local differences. The command never searches parent folders.
 
 To develop `sci` from source, use a local checkout. The plugin tests use Node.js
 22 or later. The commands below assume a POSIX shell and a fresh tool installation.

@@ -11,6 +11,9 @@ read relevant notation, decisions, `.research/<topic>/` notes, notebooks and the
 matching `jobs/` YAML. Resolve inconsistencies against the human's decisions and primary
 evidence; flag any uncertainty. Never infer authorization from an old status entry.
 Follow explicit instructions, including read-only requests, before this workflow.
+Workspace upgrades are the human's choice. Never run `sci upgrade --apply` or
+adopt a folder as part of research. If the workspace needs upgrading, point
+the human to `sci upgrade` in an external terminal.
 
 ## Follow conversational intent
 
@@ -57,6 +60,12 @@ and overviews. This generates YAML and the plan's visible specification table.
 Do not hand-edit either generated artifact. If independently edited, compare
 the changes and preserve both copies before reconciling. Changing either plan
 file requires fresh review. Never use cached configuration from another revision.
+
+After a workspace upgrade, `status: legacy` identifies historical records without
+an execution specification. Preserve old results and their Markdown archives.
+To reuse a legacy plan, discuss it with the human, add `metadata.sci.spec` using
+`sci-plan` without changing the narrative, and sync once. Then revise the text,
+sync again and request fresh review. Never infer approval or invent prior settings.
 
 ## Writing for the reader
 

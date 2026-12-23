@@ -108,7 +108,12 @@ def narrative(book):
     return "\n\n".join(c.source.strip() for c in book.cells if c.cell_type == "markdown").strip() + "\n"
 
 
-def identity(root, path, book):
+def legacy(info):
+    return (info.get("kind") in ("plan", "results") and "spec" not in info
+            and "mirror_sha256" not in info and "table_sha256" not in info)
+
+
+def identity(root, path, book, *, require_source=True):
     info = book.metadata.get("sci", {})
     if path.name == "overview.ipynb":
         expected = path.relative_to(root / "notebooks").with_suffix("").as_posix()
@@ -120,10 +125,18 @@ def identity(root, path, book):
     if not isinstance(info, dict) or info.get("kind") not in ("plan", "results"):
         raise ValueError("Missing sci plan/results metadata.")
     topic, kind = valid(info.get("topic")), info["kind"]
-    if path != book_path(root, topic, kind) or not local(root, f"src/{topic}").is_dir():
+    if path != book_path(root, topic, kind) or (require_source and not local(root, f"src/{topic}").is_dir()):
         raise ValueError("Check topic, filename and matching source package.")
     if kind == "results":
-        verify_snapshot(root, valid(info.get("plan")), info.get("revision"))
+        parent, digest = valid(info.get("plan")), info.get("revision")
+        if legacy(info):
+            # A Markdown-only agreement can establish historical provenance
+            # but must never authorize a new results notebook.
+            archive = snapshot(root, parent, digest)
+            if not archive.is_file() or jobs.sha(archive.read_bytes()) != digest:
+                raise ValueError("Missing or modified legacy plan archive.")
+        else:
+            verify_snapshot(root, parent, digest)
 
 
 def sync(root, relative):
@@ -136,7 +149,11 @@ def sync(root, relative):
     identity(root, path, book)
     info = book.metadata.sci
     previous = mirror.read_bytes() if mirror.exists() else None
-    if previous is not None and jobs.sha(previous) != info.get("mirror_sha256"):
+    # Upgrade leaves notebook bytes intact. A first sync can take ownership
+    # only while the original narrative still matches the generated record.
+    if (previous is not None and jobs.sha(previous) != info.get("mirror_sha256")
+            and ("mirror_sha256" in info or info.kind == "results"
+                 or previous != jobs.render(book, relative, narrative(book), legacy=info.kind == "plan"))):
         raise ValueError(f"Independent changes in {mirror}. Reconcile and move it aside before syncing.")
     if info.kind != "overview":
         jobs.validate(info.get("spec"), info.kind)
@@ -165,6 +182,8 @@ def verified_mirror(root, path, book):
     if not mirror.is_file():
         raise ValueError(f"Missing {mirror.relative_to(root)}. Run sci sync {path.relative_to(root)}.")
     info = book.metadata.sci
+    if legacy(info):
+        raise ValueError("Legacy notebook: supply metadata.sci.spec and sync before review.")
     if info.kind != "overview":
         jobs.validate(info.get("spec"), info.kind)
     if info.kind == "plan":
@@ -173,7 +192,8 @@ def verified_mirror(root, path, book):
             raise ValueError(f"Missing or stale execution table. Run sci sync {path.relative_to(root)}.")
     text = narrative(book)
     payload = mirror.read_bytes()
-    if jobs.sha(payload) != info.get("mirror_sha256") or payload != jobs.render(book, path.relative_to(root), text):
+    if ((info.kind != "overview" or "mirror_sha256" in info) and jobs.sha(payload) != info.get("mirror_sha256")
+            or payload != jobs.render(book, path.relative_to(root), text)):
         raise ValueError(f"Notebook and {mirror.relative_to(root)} disagree. Review before syncing.")
     return text, payload
 
@@ -282,11 +302,19 @@ def create(root, topic, kind, parent=None):
 def inspect_book(root, path, coverage):
     book = load(path)
     identity(root, path, book)
-    text, payload = verified_mirror(root, path, book)
     info = book.metadata.sci
     topic, kind = info.topic, info.kind
     if any("TODO:" in c.source for c in book.cells):
         raise ValueError("Draft sections remain.")
+    if legacy(info):
+        if mirror_path(root, path).read_bytes() != jobs.render(book, path.relative_to(root), narrative(book), legacy=True):
+            raise ValueError("Missing or stale legacy mirror. Review both files.")
+        if kind == "plan":
+            raise ValueError("Legacy plan: add metadata.sci.spec, sync and request fresh review.")
+        print(f"Legacy results: {topic} ({info.revision[:12]}). Historical record only; no verified specification.")
+        check_outputs(book)
+        return
+    text, payload = verified_mirror(root, path, book)
     if kind == "overview":
         return
     if kind == "plan":
@@ -306,6 +334,11 @@ def inspect_book(root, path, coverage):
     differences = jobs.compare(info.spec, approved)
     if differences:
         raise ValueError("; ".join(differences))
+    check_outputs(book)
+    missing.difference_update(info.spec["deliverables"])
+
+
+def check_outputs(book):
     code = [c for c in book.cells if c.cell_type == "code" and c.source.strip()]
     if not code or any(c.execution_count is None for c in code):
         raise ValueError("Missing or unexecuted analysis cells.")
@@ -314,7 +347,6 @@ def inspect_book(root, path, coverage):
         raise ValueError("Execution error in saved outputs.")
     if not any(key.startswith("image/") for o in outputs for key in o.get("data", {})):
         raise ValueError("No embedded plot in saved outputs.")
-    missing.difference_update(info.spec["deliverables"])
 
 
 def check(root):

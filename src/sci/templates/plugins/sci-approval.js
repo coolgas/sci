@@ -150,6 +150,11 @@ export default {
 
     registrations.push(await ctx.permission.hook("evaluate", async event => {
       const { action, resources, sessionID } = event
+      if (action === "shell" && resources.some(cmd => /\bsci\s+upgrade\b/.test(cmd))) {
+        event.effect = "deny"
+        event.message = "Workspace upgrades are a human choice. Use sci upgrade in an external terminal."
+        return
+      }
       if (action === "edit" && resources.some(p => /(?:^|\/)\.opencode\/plugins(?:\/|$)/.test(p))) {
         event.effect = "deny"
         event.message = "Research agents cannot change project plugins."

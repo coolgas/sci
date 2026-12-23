@@ -146,6 +146,7 @@ try {
   const approved = await review("local+remote")
   await prompt(approved)
   assert.equal(await evaluate(remote), "allow")
+  assert.equal(await evaluate("sci upgrade --apply"), "deny")
   await prompt("Pause jobs")
   await prompt(approved)
   assert.equal(await evaluate(remote), "deny")

@@ -127,19 +127,21 @@ def table(spec):
     return "\n".join(rows)
 
 
-def render(book, relative, text):
+def render(book, relative, text, *, legacy=False):
     info = book.metadata.sci
     header = {"schema": 1, "notebook": str(relative), "kind": info.kind, "topic": info.topic,
               "text_sha256": sha(text.encode())}
     if info.kind == "results":
         header.update(plan=info.plan, revision=info.revision)
+    if legacy:
+        header["status"] = "legacy"
     if info.kind != "plan":
         # Capture outputs and code without copying large embedded images into YAML.
         header["cells_sha256"] = sha(compact(book.cells).encode())
     # One YAML flow value per field lets the OpenCode plugin verify the spec
     # with native JSON parsing, without another package or shell invocation.
     body = yaml.safe_dump(header, sort_keys=False, allow_unicode=True)
-    if info.kind != "overview":
+    if info.kind != "overview" and not legacy:
         body += "spec:\n"
         for key in (PLAN if info.kind == "plan" else RESULTS):
             value = info.spec[key]
